@@ -1,0 +1,171 @@
+// Express + TypeScript + Prisma Starter - HTTP Test File
+// Compatible with VS Code REST Client extension
+// Or use with curl: copy the request line and body
+
+// ============================================
+// CONFIGURATION
+// ============================================
+
+@host = localhost
+@port = 3000
+@baseUrl = http://{{host}}:{{port}}
+@token = 
+
+// ============================================
+// HEALTH CHECK
+// ============================================
+
+### Verify API is running
+GET {{baseUrl}}/api/health
+Content-Type: application/json
+
+// ============================================
+// AUTHENTICATION - REGISTER
+// ============================================
+
+### Register new user (success)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "securePassword123"
+}
+
+---
+
+### Register with invalid email
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "invalid-email",
+  "password": "securePassword123"
+}
+
+---
+
+### Register with short password
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test2@example.com",
+  "password": "short"
+}
+
+---
+
+### Register with existing email
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "anotherPassword123"
+}
+
+// ============================================
+// AUTHENTICATION - LOGIN
+// ============================================
+
+### Login with valid credentials (copy token from response to @token above)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "securePassword123"
+}
+
+---
+
+### Login with invalid credentials
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "wrongPassword"
+}
+
+---
+
+### Login with non-existent user
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "nonexistent@example.com",
+  "password": "somePassword123"
+}
+
+// ============================================
+// AUTHENTICATION - ME (Protected)
+// ============================================
+
+### Get current user info (set @token from login response first)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+---
+
+### Get current user with invalid token
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer invalid.token.here
+Content-Type: application/json
+
+---
+
+### Get current user without token
+GET {{baseUrl}}/api/auth/me
+Content-Type: application/json
+
+// ============================================
+// AUTHENTICATION - LOGOUT (Protected)
+// ============================================
+
+### Logout (set @token from login response first)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+---
+
+### Logout with invalid token
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer invalid.token.here
+Content-Type: application/json
+
+// ============================================
+// CUSTOM PROTECTED ROUTE (Example)
+// ============================================
+
+### Access protected route (after adding /api/demo/private, set @token first)
+GET {{baseUrl}}/api/demo/private
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+---
+
+### Access protected route without auth
+GET {{baseUrl}}/api/demo/private
+Content-Type: application/json
+
+// ============================================
+// UTILITY REQUESTS (if you add these endpoints)
+// ============================================
+
+### Get all users
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+---
+
+// Get specific user
+@userId = 
+GET {{baseUrl}}/api/users/{{userId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json

@@ -1,185 +1,104 @@
-# template-express
+# Express + TypeScript + Prisma Starter
 
-Template Express + TypeScript + Prisma 7 + PostgreSQL prêt pour:
-- inscription
-- login
-- middleware JWT
-- blacklist de token
-- ajout simple de nouvelles routes
+Starter template for building REST APIs with Express, TypeScript, and Prisma. Includes JWT authentication, password hashing, and PostgreSQL support.
 
-## Stack
+---
 
-- Node `>= 20`
-- Express `5`
-- TypeScript
-- Prisma `7`
-- PostgreSQL
-- `@prisma/adapter-pg`
-- `jose` pour JWT
-- `argon2` en mode `argon2id`
-- `zod` pour validation env + payloads
+## Prerequisites
 
-## Ce que fait template
+- Node.js >= 20
+- PostgreSQL database
+- npm or pnpm
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `POST /api/auth/logout`
-- `GET /api/auth/me`
-- `GET /api/health`
-
-Auth:
-- mot de passe hashé en `argon2id`
-- JWT signé en `HS256`
-- token blacklisté par `jti` en DB
-- middleware `requireAuth` pour protéger routes
-
-## Structure
-
-```txt
-src/
-  app.ts
-  server.ts
-  lib/
-    env.ts
-    jwt.ts
-    password.ts
-    prisma.ts
-  middlewares/
-    auth.middleware.ts
-  routes/
-    auth.routes.ts
-    index.ts
-  utils/
-    async-handler.ts
-prisma/
-  schema.prisma
-  migrations/
-```
-
-## Variables d'env
-
-Voir [`.env.example`](/Users/lavergnatjeremie/Documents/template-express/.env.example).
-
-```env
-PORT=3000
-DATABASE_URL="postgresql://user:password@host-pooler:6543/database?pgbouncer=true&sslmode=require"
-DIRECT_URL="postgresql://user:password@host:5432/database?sslmode=require"
-JWT_SECRET="change-this-with-32+-random-chars"
-JWT_ISSUER="template-express"
-JWT_AUDIENCE="template-express-api"
-ACCESS_TOKEN_TTL="15m"
-```
-
-Usage:
-- `DATABASE_URL`: URL runtime poolée. Neon/Supabase pooler.
-- `DIRECT_URL`: URL directe pour Prisma CLI/migrations.
-- `JWT_SECRET`: min `32` chars.
-
-Pattern conseillé:
-- Neon/Supabase pooler -> `DATABASE_URL`
-- connexion directe -> `DIRECT_URL`
-
-`prisma.config.ts` prend `DIRECT_URL` si présente, sinon fallback sur `DATABASE_URL`.
+---
 
 ## Installation
 
-```bash
-rtk npm install
-```
-
-## Démarrage
-
-### 1. Renseigner `.env`
-
-Mettre vraies URLs PostgreSQL Neon/Supabase.
-
-### 2. Générer client Prisma
+### 1. Install dependencies
 
 ```bash
-rtk npm run db:generate
+npm install
 ```
 
-### 3. Appliquer migration
+### 2. Configure environment
 
-Dev:
+Copy `.env.example` to `.env` and update with your database credentials:
 
 ```bash
-rtk npm run db:migrate
+cp .env.example .env
 ```
 
-Deploy:
+Required environment variables:
+
+```env
+PORT=3000
+DATABASE_URL="postgresql://user:password@host:5432/database?sslmode=require"
+DIRECT_URL="postgresql://user:password@host:5432/database?sslmode=require"
+JWT_SECRET="your_secure_random_string_minimum_32_characters"
+ACCESS_TOKEN_TTL=15m
+```
+
+> **Note:** Generate a secure JWT secret using `openssl rand -base64 32`
+
+### 3. Initialize Prisma
 
 ```bash
-rtk npm run db:deploy
+npm run db:generate
+npm run db:migrate
 ```
 
-### 4. Lancer API
-
-Dev:
+### 4. Start the server
 
 ```bash
-rtk npm run dev
+# Development mode with hot reload
+npm run dev
+
+# Production mode
+npm run build
+npm start
 ```
 
-Prod locale:
+The API will be available at `http://localhost:3000`
 
-```bash
-rtk npm run build
-rtk npm run start
+---
+
+## API Endpoints
+
+### Health Check
+
+```
+GET /api/health
 ```
 
-## Endpoints
+Returns `{"ok": true}` to verify the API is running.
 
-### `GET /api/health`
+### Authentication
 
-```json
-{ "ok": true }
+#### Register
+
+```
+POST /api/auth/register
 ```
 
-### `POST /api/auth/register`
-
-Body:
-
-```json
-{
-  "email": "user@example.com",
-  "password": "very-strong-password"
-}
-```
-
-Contraintes:
-- email normalisé en lowercase
-- password min `12`, max `128`
-
-Réponse `201`:
-
-```json
-{
-  "token": "jwt",
-  "user": {
-    "id": "uuid",
-    "email": "user@example.com",
-    "createdAt": "2026-06-03T00:00:00.000Z"
-  }
-}
-```
-
-### `POST /api/auth/login`
-
-Body:
+**Request Body:**
 
 ```json
 {
   "email": "user@example.com",
-  "password": "very-strong-password"
+  "password": "securePassword123"
 }
 ```
 
-Réponse `200`:
+**Constraints:**
+
+- Email: valid format, normalized to lowercase
+- Password: minimum 12 characters, maximum 128
+
+**Response (201):**
 
 ```json
 {
-  "token": "jwt",
+  "token": "jwt_token_here",
   "user": {
     "id": "uuid",
     "email": "user@example.com",
@@ -188,30 +107,47 @@ Réponse `200`:
 }
 ```
 
-### `POST /api/auth/logout`
+#### Login
 
-Header:
+```
+POST /api/auth/login
+```
 
-```http
+**Request Body:**
+
+```json
+{
+  "email": "user@example.com",
+  "password": "securePassword123"
+}
+```
+
+**Response (200):**
+
+```json
+{
+  "token": "jwt_token_here",
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "createdAt": "2026-06-03T00:00:00.000Z"
+  }
+}
+```
+
+#### Get Current User
+
+```
+GET /api/auth/me
+```
+
+**Headers:**
+
+```
 Authorization: Bearer <token>
 ```
 
-Effet:
-- extrait `jti`
-- insère token en blacklist
-- token devient invalide pour `requireAuth`
-
-Réponse `204`.
-
-### `GET /api/auth/me`
-
-Header:
-
-```http
-Authorization: Bearer <token>
-```
-
-Réponse `200`:
+**Response (200):**
 
 ```json
 {
@@ -223,142 +159,201 @@ Réponse `200`:
 }
 ```
 
-## Exemples `curl`
+#### Logout
 
-Register:
+```
+POST /api/auth/logout
+```
+
+**Headers:**
+
+```
+Authorization: Bearer <token>
+```
+
+**Response (204):** No content
+
+> **Note:** Tokens are invalidated server-side via blacklist.
+
+---
+
+## Usage Examples
+
+### Register a new user
 
 ```bash
 curl -X POST http://localhost:3000/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"user@example.com","password":"very-strong-password"}'
+  -d '{"email":"user@example.com","password":"securePassword123"}'
 ```
 
-Login:
+### Login and get JWT token
 
 ```bash
 curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"user@example.com","password":"very-strong-password"}'
+  -d '{"email":"user@example.com","password":"securePassword123"}'
 ```
 
-Me:
+### Access protected route
 
 ```bash
+TOKEN="your_jwt_token_here"
 curl http://localhost:3000/api/auth/me \
-  -H "Authorization: Bearer <token>"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
-Logout:
+---
 
-```bash
-curl -X POST http://localhost:3000/api/auth/logout \
-  -H "Authorization: Bearer <token>"
-```
+## Adding Routes
 
-## Middleware auth
+### Create a protected route
 
-Middleware principal:
-[src/middlewares/auth.middleware.ts](/Users/lavergnatjeremie/Documents/template-express/src/middlewares/auth.middleware.ts)
+1. Create a new route file:
 
-Il fait:
-1. lit header `Authorization`
-2. vérifie JWT
-3. check blacklist table `revoked_tokens`
-4. injecte `req.auth` + `req.token`
-
-Si token invalide/révoqué:
-- `401 Unauthorized`
-
-## Ajouter une route protégée
-
-Créer route:
-
-```ts
+```typescript
+// src/routes/demo.ts
 import { Router } from "express";
-import { requireAuth } from "../middlewares/auth.middleware.js";
+import { requireAuth } from "../middlewares/auth.middleware.ts";
 
 const router = Router();
 
 router.get("/private", requireAuth, (req, res) => {
   res.json({
     userId: req.auth?.sub,
-    email: req.auth?.email
+    email: req.auth?.email,
   });
 });
 
 export const demoRouter = router;
 ```
 
-Puis brancher dans [`src/routes/index.ts`](/Users/lavergnatjeremie/Documents/template-express/src/routes/index.ts):
+2. Mount the route in `src/routes/index.ts`:
 
-```ts
+```typescript
+import { demoRouter } from "./demo.ts";
 router.use("/demo", demoRouter);
 ```
 
-## Prisma
+The route will be available at `GET /api/demo/private` with JWT authentication required.
 
-Schema:
-[prisma/schema.prisma](/Users/lavergnatjeremie/Documents/template-express/prisma/schema.prisma)
+---
 
-Modèles:
-- `User`
-- `RevokedToken`
+## Security
 
-Migration initiale déjà présente:
-[prisma/migrations/0001_init/migration.sql](/Users/lavergnatjeremie/Documents/template-express/prisma/migrations/0001_init/migration.sql)
+### Implemented
 
-Client généré dans:
+- Passwords hashed with Argon2 (argon2id variant)
+- JWT tokens signed with HS256
+- Input validation with Zod
+- Token blacklist for logout functionality
+- Environment variable validation
 
-```txt
-src/generated/prisma
+### Production Checklist
+
+- [ ] Use HTTPS (reverse proxy or direct)
+- [ ] Generate a strong JWT secret (32+ random characters)
+- [ ] Configure CORS appropriately for your frontend
+- [ ] Set up rate limiting
+- [ ] Configure proper database connection pooling
+- [ ] Set up monitoring and logging
+- [ ] Implement proper error tracking
+
+---
+
+## Project Structure
+
+```
+src/
+  app.ts              # Express application configuration
+  server.ts           # Server entry point
+  lib/
+    env.ts            # Environment validation
+    jwt.ts            # JWT utilities
+    password.ts       # Password hashing
+    prisma.ts         # Prisma client
+  middlewares/
+    auth.middleware.ts # Authentication middleware
+  routes/
+    auth.routes.ts    # Authentication routes
+    index.ts          # Route aggregation
+  utils/
+    async-handler.ts  # Async error handling
+prisma/
+  schema.prisma       # Database schema
+  migrations/         # Database migrations
 ```
 
-## Sécurité
+---
 
-### Hash mot de passe
+## Technology Stack
 
-Config actuelle:
+| Component  | Version                   |
+| ---------- | ------------------------- |
+| Node.js    | >= 20                     |
+| Express    | 5.x                       |
+| TypeScript | 6.x                       |
+| Prisma     | 7.x                       |
+| PostgreSQL | 14+                       |
+| Jose       | 6.x (JWT)                 |
+| Argon2     | 0.44.x (password hashing) |
+| Zod        | 4.x (validation)          |
 
-```ts
-memoryCost: 19456
-timeCost: 2
-parallelism: 1
-type: argon2id
-```
+---
 
-### JWT
+## Available Scripts
 
-Payload utile:
-- `sub`: user id
-- `email`
-- `jti`
-- `iss`
-- `aud`
-- `exp`
+| Script                | Description                               |
+| --------------------- | ----------------------------------------- |
+| `npm run dev`         | Start development server with hot reload  |
+| `npm run build`       | Compile TypeScript to JavaScript          |
+| `npm start`           | Start production server                   |
+| `npm run db:generate` | Generate Prisma client                    |
+| `npm run db:migrate`  | Create and apply migrations (development) |
+| `npm run db:deploy`   | Apply migrations (production)             |
 
-TTL piloté par:
+---
 
-```env
-ACCESS_TOKEN_TTL=15m
-```
+## Configuration Reference
 
-## Scripts
+### Environment Variables
 
-```bash
-rtk npm run dev
-rtk npm run build
-rtk npm run start
-rtk npm run db:generate
-rtk npm run db:migrate
-rtk npm run db:deploy
-```
+| Variable           | Required | Default              | Description                                |
+| ------------------ | -------- | -------------------- | ------------------------------------------ |
+| `PORT`             | No       | 3000                 | API server port                            |
+| `DATABASE_URL`     | Yes      | -                    | PostgreSQL connection URL (runtime)        |
+| `DIRECT_URL`       | No       | -                    | PostgreSQL connection URL (for migrations) |
+| `JWT_SECRET`       | Yes      | -                    | JWT signing secret (min 32 chars)          |
+| `JWT_ISSUER`       | No       | template-express     | JWT issuer                                 |
+| `JWT_AUDIENCE`     | No       | template-express-api | JWT audience                               |
+| `ACCESS_TOKEN_TTL` | No       | 15m                  | Token expiration time                      |
 
-## Points à connaître
+> **Note:** For connection pooling services (Neon, Supabase), use `DATABASE_URL` for runtime and `DIRECT_URL` for Prisma CLI operations.
 
-- pas de refresh token
-- pas de reset password
-- pas de rôles/permissions
-- pas de rate limiting
-- pas de cleanup auto des tokens expirés blacklistés
+---
 
-Volontaire: template minimal, base propre.
+## Database Schema
+
+### Models
+
+#### User
+
+- `id`: UUID, primary key
+- `email`: String, unique, normalized to lowercase
+- `passwordHash`: String, Argon2 hash
+- `createdAt`: DateTime
+- `updatedAt`: DateTime
+
+#### RevokedToken
+
+- `id`: UUID, primary key
+- `jti`: UUID, unique, JWT ID
+- `userId`: UUID, foreign key to User
+- `expiresAt`: DateTime, token expiration
+- `revokedAt`: DateTime, when token was revoked
+
+---
+
+## License
+
+MIT
